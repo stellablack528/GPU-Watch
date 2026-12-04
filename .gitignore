@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+.vs/
+release/
+publish/
+candidate*/
+data/
+*.user
+*.suo
+*.zip
+*.jsonl
+incident-*.json
+settings.json

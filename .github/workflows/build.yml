@@ -1,0 +1,21 @@
+name: Windows build and tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - run: dotnet run --project tests/GpuWatch.Tests/GpuWatch.Tests.csproj -c Release
+      - run: dotnet publish src/GpuWatch.App/GpuWatch.App.csproj -c Release -p:DebugType=None -p:DebugSymbols=false -o publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpu-watch-win-x64-framework-dependent
+          path: publish/
