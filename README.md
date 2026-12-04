@@ -1,69 +1,109 @@
 # GPU Watch
 
-[English](README.en.md) · Windows 11 · C# / WinForms · MIT
+面向 Windows 11 的轻量级本地 GPU 监控与异常“黑匣子”记录工具。  
+直接调用底层原生 API，零第三方依赖；在显存打满、满载卡死或驱动重置（TDR）恢复后，完整回放异常前后的硬件状态与系统事件。
 
-轻量的本地 GPU 监控与事件记录工具。持续观察温度、负载、显存、功耗、频率、温控状态和进程 GPU 引擎，在卡顿恢复后查看异常前后的记录。
+[English](README.en.md) · [性能实测](PERFORMANCE.md) · [验证范围](VALIDATION.md) · Windows 11 · C# / WinForms (.NET 9) · MIT
 
-默认中文、薄荷绿，可独立切换 English 与经典深色。
+<!-- 建议在此处放一张「薄荷绿实时概览 + 事件回放」的界面截图 -->
 
-## v0.3：更轻、更快
+---
 
-- 直接调用 NVIDIA **NVML**；进程引擎使用 Windows **PDH**，驱动事件使用 **Windows Event Log API**。正常采集不常驻 PowerShell，不反复启动外部进程。
-- 默认每秒采样，NVIDIA 与 Windows 独立采集；复用原生缓冲区，每个采集器最多一个进行中的请求。
-- 曲线缓存路径、字体和画笔，前台 10 FPS 平滑滚动，保留实际峰值。
-- 隐藏、最小化或切换页面时停止曲线动画；隐藏窗口时停止更新表格，继续监测、记录和预警。
-- 事件列表按需加载回放；后窗口每五秒保存检查点，原始日志仍逐样本写入。
+## 为什么不用任务管理器？
 
-实测与复测方法见 [PERFORMANCE.md](PERFORMANCE.md)，验证范围见 [VALIDATION.md](VALIDATION.md)。
+当 GPU 满载卡死、显存溢出或触发 `VIDEO_TDR_FAILURE` 等驱动异常时，任务管理器往往随之无响应，恢复或重启后历史曲线直接清空，无法定位诱因。**GPU Watch** 针对这一场景做了专项设计：
 
-## 使用
+| 对比维度 | Windows 任务管理器 | GPU Watch |
+| :--- | :--- | :--- |
+| **异常现场保留** | 界面卡死或重启后历史数据丢失 | 自动捕获异常前 **60s** + 后 **30s** 完整快照，后窗口每 **5s** 写入检查点防丢 |
+| **硬件监控深度** | 仅提供基础利用率与显存总量 | 持续追踪温度、功耗、核心/显存频率、**硬件温控降频原因**及驱动事件日志 |
+| **采集与渲染开销** | 持续刷新全量 UI 控件 | 原生缓冲区复用；窗口隐藏/最小化时自动冻结曲线动画与表格重绘，仅保留后台采集 |
+| **部署与依赖** | 系统内置 | 纯原生 API 封装，**零第三方 NuGet 包**，无需脚本或后台服务，解压即用 |
 
-1. 下载 GitHub Actions 的 Windows 构建产物并解压，或使用本机 `release` 文件夹。双击 `GPUWatch.exe`，保留同目录 DLL 和 JSON。
-2. 需要 **x64 .NET 9 Windows Desktop Runtime**。无需 Python、采集脚本、后台服务或第三方 NuGet 包。
-3. 实时概览显示最近两分钟趋势、风险摘要及各 GPU 适配器的进程引擎占用；“驱动记录”显示相关历史事件。
-4. **保存快照**立即保存此前最多 60 秒，再追加约 30 秒后窗口；在“事件回放”刷新查看。
-5. **后台监测**收进托盘，双击托盘图标打开。关闭窗口退出。
-6. 设置可调整阈值、采样间隔、保留容量和通知，并导出诊断 ZIP。同类预警只提醒一次，跨重启保存；可手动重置，后续事件仍会记录。
+---
 
-NVML 不可用时使用 `nvidia-smi` 兼容采集，并定时重试原生接口。驱动不支持的可选字段保留缺失状态。完整传感器目前适配 NVIDIA；Intel/AMD 可显示 Windows 引擎数据。
+## 核心特性与架构设计
 
-默认高温阈值 85°C / 10 秒，低负载高温 80°C / 30 秒，均可调整。≥95% 负载持续 8 秒保存信息快照。累计温控计数启动时建立基线，按增量记录；休眠或采集断档会中断持续时间判断。引擎占用分别观察，适配器 A/B 为本次会话分组，PID 结合时间查看。秒级采样用于保留趋势与事件，不能覆盖每个毫秒级尖峰。
+* **全原生零依赖采集**  
+  直接调用 NVIDIA **NVML** 获取传感器数据，通过 Windows **PDH** 采集进程级 GPU 引擎占用，结合 **Windows Event Log API** 筛选驱动异常事件。常规采集不常驻 PowerShell、不反复拉起子进程；当 NVML 不可用时自动降级至 `nvidia-smi` 兼容模式，并定时重试原生接口。
+* **低开销高帧率曲线渲染**  
+  复用原生内存缓冲区（每个采集器最多维持一个在途请求），缓存 GDI+ `GraphicsPath`、字体与画笔对象。前台以 **10 FPS** 平滑滚动并保留采样窗口内的真实瞬时峰值；窗口隐藏、最小化或切换标签页时自动停止动画与列表重绘，后台继续执行监测、落盘与预警。
+* **事件回放与崩溃兜底**  
+  支持手动点击**保存快照**或由异常规则自动触发，记录触发前最多 60 秒与触发后约 30 秒的完整时间线。原始样本逐条写入本地日志，后窗口每 5 秒保存一次检查点（Checkpoint），事件列表采用按需加载以降低内存占用。
+* **界面与交互**  
+  默认采用清爽的**薄荷绿**主题与中文界面，支持一键独立切换**经典深色**模式与 **English**。
 
-## 本地数据
+---
 
-默认位置 `%LOCALAPPDATA%\GPUWatch`：`settings.json`、`logs`、`incidents`。默认保留 7 天 / 200 MB，只清理本工具命名的记录文件。
+## 快速开始
 
-保存时间、GPU 型号/驱动、指标、程序名/PID、引擎标识及筛选过的驱动事件摘要；不保存完整进程路径、命令行、用户名、计算机名、GPU UUID 或截图。兼容采集原始 XML 只在内存解析。导出包含使用时间与程序名，分享前请检查。
+### 1. 运行程序
+1. 下载 GitHub Actions 构建的 Windows 产物并解压（或使用本地编译生成的 `release` 目录）。
+2. 确保系统已安装 **x64 .NET 9 Windows Desktop Runtime**（无需 Python、采集脚本或额外运行库）。
+3. 双击运行 `GPUWatch.exe`（请保留同目录下的配套 DLL 与 JSON 文件）。
 
-程序没有网络上传功能，不更改驱动、风扇、功率或频率，不添加开机启动。运行数据与转储文件不应提交到源码仓库，`.gitignore` 已排除常见运行产物。
+### 2. 日常使用
+* **实时概览与驱动记录**：主界面展示最近 2 分钟趋势曲线、风险摘要及各 GPU 适配器的进程引擎占用；切换至“驱动记录”可查看关联的 Windows 驱动历史事件。
+* **手动/自动快照**：点击**保存快照**，或等待系统触发异常阈值；随后在**事件回放**页面刷新即可复盘异常前后的完整指标与高占用进程。
+* **后台托盘驻留**：点击**后台监测**可将窗口最小化至系统托盘静默运行（双击托盘图标恢复窗口，直接关闭窗口则退出程序）。
+* **预警与诊断导出**：可在设置中自定义采样间隔、告警阈值、数据保留上限及通知开关，并支持一键导出诊断 ZIP。同类预警默认仅提醒一次（状态跨重启保存，支持手动重置，静默期间事件仍正常记录）。
+
+### 3. 默认触发规则与采集边界
+
+| 规则 / 维度 | 默认配置与说明 |
+| :--- | :--- |
+| **持续高温预警** | 温度 ≥ `85°C` 且持续 `10 秒`（可调） |
+| **低负载高温预警** | 低负载下温度 ≥ `80°C` 且持续 `30 秒`（可调） |
+| **高负载自动快照** | GPU 负载 ≥ `95%` 且持续 `8 秒` 自动保存信息快照 |
+| **温控与休眠边界** | 累计温控计数在启动时建立基线并按增量记录；系统休眠或采集断档会中断持续时间累计 |
+| **多卡与硬件兼容** | 完整传感器指标目前适配 NVIDIA；Intel / AMD 显卡支持显示 Windows 引擎占用数据。多适配器 A/B 按当前会话分组，进程 PID 需结合时间戳对照查看 |
+| **采样粒度说明** | 默认秒级采样（1s）旨在低开销保留趋势与异常前后现场，不覆盖毫秒级瞬时尖峰；驱动不支持的可选字段保留缺失状态 |
+
+---
+
+## 本地数据与隐私安全
+
+所有运行数据均保存在本地 `%LOCALAPPDATA%\GPUWatch`（包含 `settings.json`、`logs` 与 `incidents`），默认保留 **7 天 / 200 MB**，自动清理时仅删除本工具命名的记录文件。
+
+* **纯只读监控**：不修改显卡驱动设置、风扇曲线、功耗墙或核心频率，不写入系统开机自启项。
+* **零网络上传**：程序不包含任何遥测或联网上传逻辑，`nvidia-smi` 兼容采集产生的原始 XML 仅在内存中解析，不落盘。
+* **隐私脱敏**：仅记录时间戳、GPU 型号/驱动版本、硬件指标、进程名/PID、引擎标识及筛选后的驱动事件摘要；**绝不采集**完整进程路径、启动命令行、Windows 用户名、计算机名、GPU UUID 或屏幕截图。（导出诊断 ZIP 包含使用时段与进程名，对外分享前请自行核对。）
+
+---
 
 ## 构建与测试
 
-Windows + .NET 9 SDK，没有第三方 NuGet 依赖：
+环境要求：**Windows + .NET 9 SDK**（无第三方 NuGet 依赖）。
 
 ```powershell
+# 编译 Release 版本
 dotnet build src/GpuWatch.App/GpuWatch.App.csproj -c Release
+
+# 运行自动化测试
 dotnet run --project tests/GpuWatch.Tests/GpuWatch.Tests.csproj -c Release
+
+# 发布标准依赖运行时版本
 dotnet publish src/GpuWatch.App/GpuWatch.App.csproj -c Release -p:DebugType=None -p:DebugSymbols=false -o release
-```
 
-自包含 x64 发布（需下载微软运行时组件）：
-
-```powershell
+# 发布自包含 x64 单环境包
 dotnet publish src/GpuWatch.App/GpuWatch.App.csproj -c Release -r win-x64 --self-contained true -o publish/win-x64
 ```
 
-使用 `--data-dir <目录>` 隔离开发数据。25 项回归测试不依赖 NVIDIA 硬件；设置 `GPUWATCH_LIVE_TESTS=1` 可额外验证本机 NVML、PDH、事件日志及温控计数单位。
+* **开发数据隔离**：启动时传入 `--data-dir <目录>` 可将配置与日志输出至指定路径，避免污染日常监控数据。
+* **离线与实机测试**：内置 25 项不依赖 NVIDIA 硬件的回归测试；设置环境变量 `GPUWATCH_LIVE_TESTS=1` 可额外执行本机 NVML、PDH、事件日志及温控计数单位的实机验证。
 
-GitHub Actions 自动构建、测试并提供 Windows 程序文件。后续维护应升级到受支持的 .NET 版本并扩充硬件验证。
+---
 
-## 结构与参考
+## 项目结构与参考
 
-- `src/GpuWatch.Core`：模型、解析、预警规则与采样窗口。
-- `src/GpuWatch.App`：双语界面、原生采集、本地记录和导出。
-- `tests/GpuWatch.Tests`：回归测试。
-- `.github/workflows`：Windows 构建与测试。
+```text
+├── src/
+│   ├── GpuWatch.Core/      # 领域模型、原生数据解析、预警规则引擎与滑动采样窗口
+│   └── GpuWatch.App/       # 双语 WinForms 界面、原生采集调度、本地存储与诊断导出
+├── tests/
+│   └── GpuWatch.Tests/     # 回归测试与实机接口验证套件
+└── .github/workflows/      # Windows 自动化构建与测试流水线
+```
 
-[NVIDIA NVML](https://docs.nvidia.com/deploy/nvml-api/) · [Windows PDH](https://learn.microsoft.com/en-us/windows/win32/perfctrs/using-the-pdh-functions-to-consume-counter-data) · [Windows Event Log](https://learn.microsoft.com/en-us/windows/win32/wes/windows-event-log)
-
-MIT License，见 [LICENSE](LICENSE)。
+* **参考文档**：[NVIDIA NVML API](https://docs.nvidia.com/deploy/nvml-api/) · [Windows PDH Counters](https://learn.microsoft.com/en-us/windows/win32/perfctrs/using-the-pdh-functions-to-consume-counter-data) · [Windows Event Log API](https://learn.microsoft.com/en-us/windows/win32/wes/windows-event-log)
+* **开源协议**：本项目基于 [MIT License](LICENSE) 开源。
