@@ -16,15 +16,17 @@ Chinese and mint light are the defaults. Switch English and classic dark indepen
 
 See [PERFORMANCE.md](PERFORMANCE.md) for measurements and reproduction, and [VALIDATION.md](VALIDATION.md) for verification coverage.
 
-## Run
+## Windows downloads
 
-Extract the Windows artifact from GitHub Actions, or build into `release`. Open `GPUWatch.exe` with its companion DLL/JSON files. Requires the **x64 .NET 9 Windows Desktop Runtime**. No Python, collection scripts, background service or third-party NuGet packages are required.
+Version **0.3.1**, Windows 11 x64:
 
-- Live overview: a two-minute chart, risk summary, sensors and process engines across GPU adapters.
-- **Snapshot** saves up to 60 seconds before a trigger immediately, then adds approximately 30 seconds afterward. Refresh incident replay after completion.
-- **To tray** keeps monitoring; double-click the tray icon to restore. Closing the window exits.
-- Settings control thresholds, sampling, retention and notifications. Each warning category notifies once across restarts; reset is optional. Later incidents still get recorded.
-- Driver history shows selected display-driver events. ZIP export creates a local archive.
+- **[Windows installer](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-Windows-x64-Setup.exe)** (recommended)
+- [Portable ZIP](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-Windows-x64.zip)
+- [SHA-256 checksums](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-SHA256SUMS.txt)
+
+Both packages include the .NET 10 LTS Windows Desktop runtime; no separate runtime installation is needed. Setup supports Chinese/English, desktop and Start menu shortcuts, upgrades and uninstall through Windows Settings. Extract the entire portable ZIP before running GPUWatch.exe.
+
+Exit GPU Watch, including tray instances, before upgrading. Settings and recordings remain in `%LOCALAPPDATA%\GPUWatch` and are preserved during upgrade and uninstall. Chinese and mint light remain the defaults. Snapshot, replay, thermal alerts, per-category notification deduplication and local recording remain available.
 
 When NVML is unavailable, collection falls back to `nvidia-smi` and periodically retries the native interface. Unsupported optional fields remain missing. Full sensors currently support NVIDIA; Intel/AMD may expose Windows engine readings.
 
@@ -40,7 +42,7 @@ The application has no upload feature. It does not change drivers, fans, power o
 
 ## Build and test
 
-Windows with .NET 9 SDK:
+Windows with .NET 10 SDK:
 
 ```powershell
 dotnet build src/GpuWatch.App/GpuWatch.App.csproj -c Release

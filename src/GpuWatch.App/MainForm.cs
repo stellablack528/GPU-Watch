@@ -555,7 +555,7 @@ public sealed class MainForm : Form
             }
             if (watch.Elapsed.TotalSeconds < 30) return;
             latency.Sort();
-            var report = new { version = "0.3.0", mode = background ? "tray" : "visible", seconds = watch.Elapsed.TotalSeconds,
+            var report = new { version = "0.3.1", mode = background ? "tray" : "visible", seconds = watch.Elapsed.TotalSeconds,
                 cpuPercent = (p.TotalProcessorTime.TotalSeconds - cpuStart) / watch.Elapsed.TotalSeconds / Environment.ProcessorCount * 100,
                 workingSetMeanMb = working.Average(), workingSetPeakMb = working.Max(), privateBytesMeanMb = memory.Average(),
                 allocatedMbPerSecond = (GC.GetTotalAllocatedBytes() - allocationStart) / 1048576.0 / watch.Elapsed.TotalSeconds,
@@ -579,7 +579,7 @@ public sealed class MainForm : Form
             using var bitmap = new Bitmap(Width, Height);
             DrawToBitmap(bitmap, new Rectangle(Point.Empty, Size));
             bitmap.Save(Path.Combine(folder, "overview.png"));
-            File.WriteAllText(Path.Combine(folder, "status.json"), JsonData.Serialize(new { version = "0.3.0", language = settings.Language,
+            File.WriteAllText(Path.Combine(folder, "status.json"), JsonData.Serialize(new { version = "0.3.1", language = settings.Language,
                 appearance = settings.Appearance, nvidia = latest?.Gpus.Length ?? 0, windowsError = latest?.Windows?.Error,
                 sampleError = latest?.Error, notified = settings.SeenNotificationGroups.Length, dpi = DeviceDpi }));
             timer.Stop(); timer.Dispose();

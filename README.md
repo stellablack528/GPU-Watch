@@ -3,7 +3,20 @@
 面向 Windows 11 的轻量级本地 GPU 监控与异常“黑匣子”记录工具。  
 直接调用底层原生 API，零第三方依赖；在显存打满、满载卡死或驱动重置（TDR）恢复后，完整回放异常前后的硬件状态与系统事件。
 
-[English](README.en.md) · [性能实测](PERFORMANCE.md) · [验证范围](VALIDATION.md) · Windows 11 · C# / WinForms (.NET 9) · MIT
+[English](README.en.md) · [性能实测](PERFORMANCE.md) · [验证范围](VALIDATION.md) · Windows 11 · C# / WinForms (.NET 10) · MIT
+
+## Windows 下载
+
+当前版本 **v0.3.1**，适用于 **Windows 11 x64**。
+
+- 👉 **[下载安装程序](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-Windows-x64-Setup.exe)**（推荐）
+- 📦 [下载便携版 ZIP](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-Windows-x64.zip)
+- 🔐 [下载 SHA-256 校验文件](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-SHA256SUMS.txt)
+- [全部版本与更新说明](https://github.com/stellablack528/GPU-Watch/releases)
+
+安装版和便携版均自带 **.NET 10 LTS Windows Desktop** 运行环境，无需另外安装 .NET。安装版支持中文/英文安装向导、开始菜单、桌面快捷方式、覆盖升级和 Windows 设置中的卸载入口。便携版须完整解压后运行。
+
+升级前正常退出 GPU Watch（包括托盘中的实例）。设置与监控记录仍位于 `%LOCALAPPDATA%\GPUWatch`，覆盖安装和卸载均保留该目录。
 
 <!-- 建议在此处放一张「薄荷绿实时概览 + 事件回放」的界面截图 -->
 
@@ -38,9 +51,9 @@
 ## 快速开始
 
 ### 1. 运行程序
-1. 下载 GitHub Actions 构建的 Windows 产物并解压（或使用本地编译生成的 `release` 目录）。
-2. 确保系统已安装 **x64 .NET 9 Windows Desktop Runtime**（无需 Python、采集脚本或额外运行库）。
-3. 双击运行 `GPUWatch.exe`（请保留同目录下的配套 DLL 与 JSON 文件）。
+1. 点击上方安装程序下载，双击并按向导安装；保持“创建桌面快捷方式”勾选。
+2. 从桌面或开始菜单打开 **GPU Watch**，默认中文、薄荷绿。
+3. 也可下载便携版，完整解压后双击 `GPUWatch.exe`。
 
 ### 2. 日常使用
 * **实时概览与驱动记录**：主界面展示最近 2 分钟趋势曲线、风险摘要及各 GPU 适配器的进程引擎占用；切换至“驱动记录”可查看关联的 Windows 驱动历史事件。
@@ -73,7 +86,7 @@
 
 ## 构建与测试
 
-环境要求：**Windows + .NET 9 SDK**（无第三方 NuGet 依赖）。
+环境要求：**Windows + .NET 10 SDK**（无第三方 NuGet 依赖）。
 
 ```powershell
 # 编译 Release 版本
@@ -102,8 +115,11 @@ dotnet publish src/GpuWatch.App/GpuWatch.App.csproj -c Release -r win-x64 --self
 │   └── GpuWatch.App/       # 双语 WinForms 界面、原生采集调度、本地存储与诊断导出
 ├── tests/
 │   └── GpuWatch.Tests/     # 回归测试与实机接口验证套件
+├── packaging/windows/     # 安装包构建、双语向导和安装卸载验证
 └── .github/workflows/      # Windows 自动化构建与测试流水线
 ```
 
 * **参考文档**：[NVIDIA NVML API](https://docs.nvidia.com/deploy/nvml-api/) · [Windows PDH Counters](https://learn.microsoft.com/en-us/windows/win32/perfctrs/using-the-pdh-functions-to-consume-counter-data) · [Windows Event Log API](https://learn.microsoft.com/en-us/windows/win32/wes/windows-event-log)
 * **开源协议**：本项目基于 [MIT License](LICENSE) 开源。
+
+安装包开发：见 [Windows 打包说明](packaging/windows/README.md)。

@@ -1,0 +1,18 @@
+GPU Watch 0.3.1
+
+安装版：运行 Setup.exe，按提示安装，可创建桌面和开始菜单快捷方式。
+便携版：完整解压 ZIP，双击 GPUWatch.exe，同目录文件请一起保留。
+两个版本均自带 .NET 10 Windows Desktop 运行环境，无需另外安装 .NET。
+
+默认简体中文、薄荷绿，顶部可切换 English 和经典深色。
+“后台监测”收进托盘，双击托盘图标打开；关闭窗口退出监测。
+“保存快照”保存此前最多60秒及后续约30秒，在事件回放中刷新查看。
+同类预警只提醒一次，跨重启保存；可在设置中重置，后续事件仍会记录。
+
+设置与记录保存在 %LOCALAPPDATA%\GPUWatch。
+覆盖升级和卸载均保留此数据目录。
+卸载入口：Windows 设置 → 应用 → 已安装的应用 → GPU Watch。
+
+项目：https://github.com/stellablack528/GPU-Watch
+下载：https://github.com/stellablack528/GPU-Watch/releases/latest
+许可证：MIT（见 LICENSE）。
