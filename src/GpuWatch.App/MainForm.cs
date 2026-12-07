@@ -51,6 +51,9 @@ public sealed class MainForm : Form
     private TabControl tabs = null!;
     private Button pause = null!;
     private bool rebuilding, closing, incidentsDirty = true;
+    private ProcessDetailsForm? processDetails;
+    private readonly SemaphoreSlim processReaderGate = new(1, 1);
+    private readonly Dictionary<(int Pid, string Name), string> processLabels = [];
     private int selectedGpu;
     private DateTimeOffset started = DateTimeOffset.Now;
     private readonly ToolTip tips = new() { AutoPopDelay = 15000 };
@@ -147,6 +150,7 @@ public sealed class MainForm : Form
     }
     private void Build()
     {
+        processDetails?.Close(); processDetails = null;
         rebuilding = true;
         Theme.Apply(settings.Appearance); BackColor = Theme.Background; ForeColor = Theme.Text;
         var tabIndex = tabs?.SelectedIndex ?? 0;
@@ -259,7 +263,27 @@ public sealed class MainForm : Form
         processGrid = Grid();
         foreach (var title in new[] { L("进程", "Process"), "PID", L("适配器", "Adapter"), L("GPU 引擎", "GPU engine"), L("引擎占用", "Engine use") }) processGrid.Columns.Add(title, title);
         processGrid.Columns[0].FillWeight = 140; processGrid.Columns[1].FillWeight = 55;
+        processGrid.RowTemplate.Height = D(44);
+        processGrid.Columns[0].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+        processGrid.CellClick += (_, e) => { if (e.RowIndex >= 0 && processGrid.Rows[e.RowIndex].Tag is EngineReading row) OpenProcessDetails(row); };
+        processGrid.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter && processGrid.CurrentRow?.Tag is EngineReading row) { e.Handled = e.SuppressKeyPress = true; OpenProcessDetails(row); } };
+        tips.SetToolTip(processGrid, L("点击进程查看软件信息与 GPU 活动", "Click a process for application details and GPU activity"));
         layout.Controls.Add(processGrid, 0, 5);
+    }
+    private void OpenProcessDetails(EngineReading row)
+    {
+        if (latest == null) return;
+        if (processDetails == null || processDetails.IsDisposed)
+        {
+            processDetails = new(settings.Language == "en", processReaderGate) { Icon = Icon };
+            processDetails.IdentityResolved += (pid, name, label) =>
+            {
+                if (processLabels.Count >= 32) processLabels.Clear();
+                processLabels[(pid, name)] = label;
+            };
+            processDetails.Show(this);
+        }
+        processDetails.SelectProcess(row, latest); processDetails.Activate();
     }
     private void BuildReplay(TabPage page)
     {
@@ -347,6 +371,12 @@ public sealed class MainForm : Form
     private void Received(Sample sample, Alert[] alerts)
     {
         latest = sample; history.Add(sample); history.RemoveAll(x => x.Time < sample.Time.AddSeconds(-120));
+        if (processDetails is { IsDisposed: false, Visible: true } card)
+        {
+            var peak = history.Where(s => s.Time >= sample.Time.AddSeconds(-60) && (!card.SelectedStarted.HasValue || s.Time >= card.SelectedStarted.Value) && s.Windows?.Error == null && s.WindowsAgeSeconds <= 10)
+                .SelectMany(s => s.Windows?.Engines ?? []).Where(e => e.Pid == card.SelectedPid && e.Adapter == card.SelectedAdapter && string.Equals(e.Name, card.SelectedName, StringComparison.OrdinalIgnoreCase)).Select(e => (double?)e.Usage).DefaultIfEmpty(null).Max();
+            card.UpdateSample(sample, peak);
+        }
         foreach (var gpu in sample.Gpus)
         {
             var counters = gpu.Counters.Where(x => x.Key.Contains("therm")).ToArray();
@@ -403,6 +433,7 @@ public sealed class MainForm : Form
         }
         RenderValues(sample);
         var rows = new List<object?[]>();
+        var rowIdentities = new List<EngineReading>();
         var fresh = sample.Windows is { Error: null } && sample.WindowsAgeSeconds <= 10;
         processCaption.Text = L("进程明细 · 各 GPU 引擎实时占用", "Process detail · Live GPU engine usage")
             + (fresh ? (sample.Windows?.Source == "PDH" ? L(" · 已启用备用计数", " · fallback counters active") : "") : L(" · 数据不可用/过期", " · unavailable/stale"));
@@ -411,13 +442,16 @@ public sealed class MainForm : Form
             foreach (var e in sample.Windows!.Engines.OrderByDescending(x => x.Usage).Take(35))
             {
                 if (!adapters.TryGetValue(e.Adapter, out var adapter)) adapters[e.Adapter] = adapter = ((char)('A' + adapters.Count)).ToString();
-                rows.Add([e.Name, e.Pid, adapter, e.Engine, $"{e.Usage:F0}%"]);
+                var label = processLabels.GetValueOrDefault((e.Pid, e.Name));
+                rows.Add([string.IsNullOrWhiteSpace(label) || label == e.Name ? e.Name : label + "\n" + e.Name, e.Pid, adapter, e.Engine, $"{e.Usage:F0}%"]);
+                rowIdentities.Add(e);
             }
             if (rows.Count == 0) rows.Add([L("本次没有非零引擎读数", "No nonzero engine readings in this sample"), "", "", "", "—"]);
         }
         else rows.Add([L("正在连接进程计数…", "Connecting process counters…"), "", "", "", "—"]);
         processGrid.SuspendLayout();
         if (processGrid.RowCount != rows.Count) processGrid.RowCount = rows.Count;
+        for (var r = 0; r < rows.Count; r++) processGrid.Rows[r].Tag = r < rowIdentities.Count ? rowIdentities[r] : null;
         for (var r = 0; r < rows.Count; r++) for (var c = 0; c < rows[r].Length; c++)
             if (!Equals(processGrid.Rows[r].Cells[c].Value, rows[r][c])) processGrid.Rows[r].Cells[c].Value = rows[r][c];
         processGrid.ResumeLayout();
@@ -555,7 +589,7 @@ public sealed class MainForm : Form
             }
             if (watch.Elapsed.TotalSeconds < 30) return;
             latency.Sort();
-            var report = new { version = "0.3.1", mode = background ? "tray" : "visible", seconds = watch.Elapsed.TotalSeconds,
+            var report = new { version = "0.3.2", mode = background ? "tray" : "visible", seconds = watch.Elapsed.TotalSeconds,
                 cpuPercent = (p.TotalProcessorTime.TotalSeconds - cpuStart) / watch.Elapsed.TotalSeconds / Environment.ProcessorCount * 100,
                 workingSetMeanMb = working.Average(), workingSetPeakMb = working.Max(), privateBytesMeanMb = memory.Average(),
                 allocatedMbPerSecond = (GC.GetTotalAllocatedBytes() - allocationStart) / 1048576.0 / watch.Elapsed.TotalSeconds,
@@ -579,7 +613,7 @@ public sealed class MainForm : Form
             using var bitmap = new Bitmap(Width, Height);
             DrawToBitmap(bitmap, new Rectangle(Point.Empty, Size));
             bitmap.Save(Path.Combine(folder, "overview.png"));
-            File.WriteAllText(Path.Combine(folder, "status.json"), JsonData.Serialize(new { version = "0.3.1", language = settings.Language,
+            File.WriteAllText(Path.Combine(folder, "status.json"), JsonData.Serialize(new { version = "0.3.2", language = settings.Language,
                 appearance = settings.Appearance, nvidia = latest?.Gpus.Length ?? 0, windowsError = latest?.Windows?.Error,
                 sampleError = latest?.Error, notified = settings.SeenNotificationGroups.Length, dpi = DeviceDpi }));
             timer.Stop(); timer.Dispose();

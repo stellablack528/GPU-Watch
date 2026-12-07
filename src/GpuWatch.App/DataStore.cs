@@ -171,7 +171,7 @@ public sealed class DataStore : IDisposable
             }
         }
         using var summary = new StreamWriter(zip.CreateEntry("README.txt").Open(), Encoding.UTF8);
-        summary.WriteLine("GPU Watch 0.3.1 | Local diagnostic export\nContains timestamps, process names/PIDs, GPU model and driver versions, sampled GPU engines and incident windows.\nNo full process paths, command lines, usernames, screenshots, machine name or GPU UUIDs are collected. Process names may still reveal which applications you use.\nWindows engine counters cover all adapters. Thermal counters use microseconds; sensorSource identifies NVML or the NVIDIA-SMI fallback.\nIncomplete incidents have complete=false. Raw samples remain in logs; incident post-windows checkpoint every five seconds.\nReview before sharing publicly.");
+        summary.WriteLine("GPU Watch 0.3.2 | Local diagnostic export\nContains timestamps, process names/PIDs, GPU model and driver versions, sampled GPU engines and incident windows.\nNo full process paths, command lines, usernames, screenshots, machine name or GPU UUIDs are included in samples or exports. Process names may still reveal which applications you use.\nWindows engine counters cover all adapters. Thermal counters use microseconds; sensorSource identifies NVML or the NVIDIA-SMI fallback.\nIncomplete incidents have complete=false. Raw samples remain in logs; incident post-windows checkpoint every five seconds.\nReview before sharing publicly.");
     }
     public void Dispose() { lock (gate) { writer?.Dispose(); writer = null; } }
 }

@@ -4,6 +4,31 @@ using GpuWatch.Core;
 using GpuWatch.App;
 
 var failed = 0;
+if (Environment.GetEnvironmentVariable("GPUWATCH_DETAILS_PREVIEW") is { Length: > 0 } previewFolder)
+{
+    Directory.CreateDirectory(previewFolder);
+    Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+    using var currentProcess = System.Diagnostics.Process.GetCurrentProcess();
+    var snapshotTime = DateTimeOffset.Now;
+    var row = new EngineReading(currentProcess.Id, currentProcess.ProcessName, "TEST", "3D", 12.5);
+    var sample = new Sample(snapshotTime, [], new(snapshotTime, [row], [], null, "Test"), null, 1, 0);
+    foreach (var theme in new[] { "mint", "dark" }) foreach (var english in new[] { false, true })
+    {
+        Theme.Apply(theme);
+        using var form = new ProcessDetailsForm(english, new SemaphoreSlim(1, 1)) { Opacity = 0, ShowInTaskbar = false };
+        form.Show(); form.SelectProcess(row, sample);
+        var limit = System.Diagnostics.Stopwatch.StartNew();
+        while (!form.DetailsLoaded && limit.Elapsed.TotalSeconds < 10) { Application.DoEvents(); Thread.Sleep(20); }
+        if (!form.DetailsLoaded) throw new Exception("Process details did not load");
+        form.UpdateSample(sample, 48.7); Application.DoEvents();
+        using var bitmap = new Bitmap(form.Width, form.Height);
+        form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
+        bitmap.Save(Path.Combine(previewFolder, theme + (english ? "-en" : "-zh") + ".png"));
+        form.Close(); Application.DoEvents();
+    }
+    Console.WriteLine("PASS process details render in Chinese/English and mint/dark");
+    return 0;
+}
 var count = 0;
 var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 GpuReading Gpu(double? load = 2, double? temp = 60, double counter = 0, string driver = "test") =>
@@ -17,6 +42,28 @@ void Test(string name, Action action)
     try { action(); Console.WriteLine("PASS " + name); }
     catch (Exception ex) { failed++; Console.WriteLine("FAIL " + name + ": " + ex.Message); }
 }
+Test("Process identity rejects PID reuse, name mismatch and keeps dotted names", () =>
+{
+    Assert(ProcessDetailsReader.MatchesSample("GpuWatch.Tests", @"C:\test\GpuWatch.Tests.exe", start, start.AddSeconds(1)), "Dotted name lost");
+    Assert(!ProcessDetailsReader.MatchesSample("old", @"C:\test\new.exe", start, start.AddSeconds(1)), "Different executable accepted");
+    Assert(!ProcessDetailsReader.MatchesSample("same", @"C:\test\same.exe", start.AddSeconds(2), start), "Reused PID accepted");
+});
+Test("Process details read the live executable without entering recordings", () =>
+{
+    using var current = System.Diagnostics.Process.GetCurrentProcess();
+    using var info = ProcessDetailsReader.Read(current.Id, current.ProcessName, DateTimeOffset.Now);
+    Assert(info.State == "running" && info.Path != null && info.Started.HasValue && !info.Exited, "Local process metadata missing");
+    Assert(!JsonData.Serialize(S(0, Gpu())).Contains(info.Path!), "File path leaked into sample schema");
+});
+Test("Unknown process descriptions and protected process reads remain usable", () =>
+{
+    using var unknown = new ProcessIdentity { Pid = 1, Name = "SGRender", State = "restricted" };
+    var description = ProcessDetailsReader.Describe(unknown, false);
+    Assert(description.Title == "SGRender" && !description.Purpose.Contains("搜狗"), "Unknown executable identity invented");
+    using var missing = ProcessDetailsReader.Read(int.MaxValue, "ended", DateTimeOffset.Now);
+    Assert(missing.State is "exited" or "restricted", "Ended process not represented");
+    Assert(ProcessDetailsReader.ExplainEngine("Copy", false).Contains("搬运"), "Engine explanation missing");
+});
 Test("Unsupported sensor values remain missing", () =>
 {
     var parsed = NvidiaParser.Parse("<nvidia_smi_log><driver_version>1</driver_version><gpu><product_name>Test</product_name><utilization><gpu_util>N/A</gpu_util></utilization><temperature><gpu_temp>87 C</gpu_temp></temperature></gpu></nvidia_smi_log>");

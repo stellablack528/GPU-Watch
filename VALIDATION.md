@@ -1,3 +1,11 @@
+# v0.3.2 process details validation
+
+2026-12-07: 28 regression tests and the opt-in NVIDIA/Windows live test pass (29/29). New tests cover process identity and creation time, dotted executable names, PID reuse, unknown/restricted/ended processes, local file metadata and unchanged sample serialization. Process details were rendered and checked in Chinese/English and mint/dark. File paths remain excluded from recordings and exports.
+
+The installation workflow also checks install/reinstall, desktop and start-menu targets, bundled runtime, uninstall and preserved recording data.
+
+The earlier performance figures below describe v0.3.0; they were not remeasured for this feature.
+
 # Validation · 2026-12-04
 
 Version: 0.3.0. Windows 11, NVIDIA GeForce RTX 2050, driver 617.42, x64 .NET 9.

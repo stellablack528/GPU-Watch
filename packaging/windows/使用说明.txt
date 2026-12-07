@@ -1,4 +1,4 @@
-GPU Watch 0.3.1
+GPU Watch 0.3.2
 
 安装版：运行 Setup.exe，按提示安装，可创建桌面和开始菜单快捷方式。
 便携版：完整解压 ZIP，双击 GPUWatch.exe，同目录文件请一起保留。

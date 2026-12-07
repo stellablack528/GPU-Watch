@@ -7,11 +7,11 @@
 
 ## Windows 下载
 
-当前版本 **v0.3.1**，适用于 **Windows 11 x64**。
+当前版本 **v0.3.2**，适用于 **Windows 11 x64**。
 
-- 👉 **[下载安装程序](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-Windows-x64-Setup.exe)**（推荐）
-- 📦 [下载便携版 ZIP](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-Windows-x64.zip)
-- 🔐 [下载 SHA-256 校验文件](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.1/GPUWatch-v0.3.1-SHA256SUMS.txt)
+- 👉 **[下载安装程序](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.2/GPUWatch-v0.3.2-Windows-x64-Setup.exe)**（推荐）
+- 📦 [下载便携版 ZIP](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.2/GPUWatch-v0.3.2-Windows-x64.zip)
+- 🔐 [下载 SHA-256 校验文件](https://github.com/stellablack528/GPU-Watch/releases/download/v0.3.2/GPUWatch-v0.3.2-SHA256SUMS.txt)
 - [全部版本与更新说明](https://github.com/stellablack528/GPU-Watch/releases)
 
 安装版和便携版均自带 **.NET 10 LTS Windows Desktop** 运行环境，无需另外安装 .NET。安装版支持中文/英文安装向导、开始菜单、桌面快捷方式、覆盖升级和 Windows 设置中的卸载入口。便携版须完整解压后运行。
@@ -61,6 +61,12 @@
 * **后台托盘驻留**：点击**后台监测**可将窗口最小化至系统托盘静默运行（双击托盘图标恢复窗口，直接关闭窗口则退出程序）。
 * **预警与诊断导出**：可在设置中自定义采样间隔、告警阈值、数据保留上限及通知开关，并支持一键导出诊断 ZIP。同类预警默认仅提醒一次（状态跨重启保存，支持手动重置，静默期间事件仍正常记录）。
 
+### 点击查看进程详情
+
+在进程表中点击一行（或选中后按 Enter），即可在 GPU Watch 内查看软件名称与图标、中文用途说明、发布者文件信息、版本、启动时间及文件位置。详情卡显示当前 GPU 引擎、中文引擎解释和该适配器上近一分钟的进程引擎峰值，并提供“复制信息”和“打开所在文件夹”。
+
+信息只在点击后异步读取，静态文件信息采用有界缓存；详情查看不启动任务管理器，不中断监控。窗口关闭后释放进程句柄。进程退出或 PID 已被复用时保留已读信息，停止关联新进程；受限进程显示可用信息，不申请管理员权限。未知进程优先展示实际文件描述，不根据名称猜测软件身份。
+
 ### 3. 默认触发规则与采集边界
 
 | 规则 / 维度 | 默认配置与说明 |
@@ -80,7 +86,7 @@
 
 * **纯只读监控**：不修改显卡驱动设置、风扇曲线、功耗墙或核心频率，不写入系统开机自启项。
 * **零网络上传**：程序不包含任何遥测或联网上传逻辑，`nvidia-smi` 兼容采集产生的原始 XML 仅在内存中解析，不落盘。
-* **隐私脱敏**：仅记录时间戳、GPU 型号/驱动版本、硬件指标、进程名/PID、引擎标识及筛选后的驱动事件摘要；**绝不采集**完整进程路径、启动命令行、Windows 用户名、计算机名、GPU UUID 或屏幕截图。（导出诊断 ZIP 包含使用时段与进程名，对外分享前请自行核对。）
+* **隐私脱敏**：仅记录时间戳、GPU 型号/驱动版本、硬件指标、进程名/PID、引擎标识及筛选后的驱动事件摘要；采样日志与诊断 ZIP 不包含完整进程路径、启动命令行、Windows 用户名、计算机名、GPU UUID 或屏幕截图。进程详情按需读取文件位置，仅在本机详情卡显示。（导出诊断 ZIP 包含使用时段与进程名，对外分享前请自行核对。）
 
 ---
 
@@ -103,7 +109,7 @@ dotnet publish src/GpuWatch.App/GpuWatch.App.csproj -c Release -r win-x64 --self
 ```
 
 * **开发数据隔离**：启动时传入 `--data-dir <目录>` 可将配置与日志输出至指定路径，避免污染日常监控数据。
-* **离线与实机测试**：内置 25 项不依赖 NVIDIA 硬件的回归测试；设置环境变量 `GPUWATCH_LIVE_TESTS=1` 可额外执行本机 NVML、PDH、事件日志及温控计数单位的实机验证。
+* **离线与实机测试**：内置 28 项不依赖 NVIDIA 硬件的回归测试；设置环境变量 `GPUWATCH_LIVE_TESTS=1` 可额外执行本机 NVML、PDH、事件日志及温控计数单位的实机验证。
 
 ---
 
